@@ -48,7 +48,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
 
     .station-title {
@@ -85,6 +85,46 @@
       border-radius: 50%;
       background: var(--live);
       box-shadow: 0 0 8px var(--live);
+    }
+
+    .now-playing {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+    }
+
+    .np-icon {
+      font-size: 1.2rem;
+      color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .np-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .np-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .np-title {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .embed-box {
@@ -142,6 +182,14 @@
       <span class="badge"><span class="dot"></span>On Air</span>
     </div>
 
+    <div class="now-playing">
+      <span class="np-icon">&#9835;</span>
+      <div class="np-info">
+        <div class="np-label">Now Playing</div>
+        <div class="np-title" id="song-title">Loading track info...</div>
+      </div>
+    </div>
+
     <div class="embed-box">
       <iframe
         src="https://s33.myradiostream.com/:19406/"
@@ -162,5 +210,41 @@
       </a>
     </div>
   </main>
+
+  <script>
+    const songEl = document.getElementById("song-title");
+    const shoutcast7Url = "http://s33.myradiostream.com:19406/7.html";
+    const proxyUrl = "https://api.allorigins.win/get?url=" + encodeURIComponent(shoutcast7Url);
+
+    async function updateNowPlaying() {
+      try {
+        const res = await fetch(proxyUrl + "&t=" + Date.now());
+        if (!res.ok) throw new Error("Network error");
+        const data = await res.json();
+
+        // SHOUTcast /7.html format: <body>listeners,status,peak,max,unique,bitrate,Song Title</body>
+        const match = data.contents && data.contents.match(/<body[^>]*>(.*?)<\/body>/i);
+        if (match && match[1]) {
+          const parts = match[1].split(",");
+          const isOnline = parts[1] === "1";
+          const track = parts.slice(6).join(",").trim();
+
+          if (isOnline && track) {
+            songEl.textContent = track;
+            document.title = track + " — Waveline Radio";
+          } else if (isOnline) {
+            songEl.textContent = "Waveline Radio Live";
+          } else {
+            songEl.textContent = "Station Offline";
+          }
+        }
+      } catch (err) {
+        songEl.textContent = "Live Stream";
+      }
+    }
+
+    updateNowPlaying();
+    setInterval(updateNowPlaying, 15000);
+  </script>
 </body>
 </html>
